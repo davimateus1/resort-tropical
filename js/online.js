@@ -15,7 +15,8 @@ const Online = (() => {
   const ERR = [[/invalid login/i, "E-mail ou senha incorretos"], [/not confirmed/i, "Confirme seu e-mail antes de entrar (veja sua caixa de entrada)"],
     [/already registered|already exists/i, "Esse e-mail já tem conta. Use \"Entrar\""], [/rate limit|too many/i, "Muitas tentativas. Espere um pouco"],
     [/password/i, "Senha fraca: use pelo menos 8 caracteres"], [/database error saving new user/i, "Esse nome de usuário não pode ser usado"], [/fetch|network/i, "Sem conexão com a internet"]];
-  const tr = e => { const m = (e && e.message) || String(e); for (const [r, t] of ERR) if (r.test(m)) return t; return "Algo deu errado: " + m; };
+  const fail = m => Object.assign(new Error(m), { pt: true });      // mensagem do próprio jogo: mostra como está
+  const tr = e => { if (e && e.pt) return e.message; const m = (e && e.message) || String(e); for (const [r, t] of ERR) if (r.test(m)) return t; return "Algo deu errado: " + m; };
 
   // ---------- save na nuvem ----------
   function applyCloud(data) {                                       // troca o jogo deste aparelho pelo da conta
@@ -59,10 +60,12 @@ const Online = (() => {
   async function signIn(email, pw) { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error; }
   async function signUp(email, pw, name) {
     name = name.trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,16}$/.test(name)) throw new Error("Nome de usuário: 3 a 16 letras minúsculas, números ou _");
+    if (!/^[a-z0-9_]{3,16}$/.test(name)) throw fail("Nome de usuário: 3 a 16 letras minúsculas, números ou _");
     if (pw.length < 8) throw new Error("password");
+    const { data: okName } = await sb.rpc("name_ok", { name });
+    if (okName === false) throw fail("Esse nome de usuário não é permitido. Escolha outro.");
     const { data: free, error: e1 } = await sb.rpc("username_available", { name }); if (e1) throw e1;
-    if (!free) throw new Error("Esse nome de usuário já está em uso");
+    if (!free) throw fail("Esse nome de usuário já está em uso");
     const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { username: name }, emailRedirectTo: home() } });
     if (error) throw error;
     if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error("already registered");
