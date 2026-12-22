@@ -91,8 +91,7 @@ function entitiesOther(i, time) {
   const list = ISLANDS[i].fixed.concat(owned(i) ? state.islands[i].buildings : []), ents = [];
   for (const b of list) { const d = DEFS[b.t]; if (d.ground) continue; ents.push({ k: b.x + b.y + (d.w + d.h) / 2, b }); }
   ents.push(...linkEnts(i, time)); ents.sort((p, q) => p.k - q.k);
-  for (const e of ents) e.f ? e.f() : Sprites.drawBuilding(ctx, e.b, time, owned(i) ? undefined : .5);
-  if (owned(i)) G2.drawSeasonDeco(ctx, time, state.islands[i].buildings, i);      // decoração de festa fica na ilha dela
+  for (const e of ents) { if (e.f) { e.f(); continue; } Sprites.drawBuilding(ctx, e.b, time, owned(i) ? undefined : .5); if (owned(i)) G2.drawSeasonDeco(ctx, time, [e.b], i); }   // decoração de festa fica na ilha dela, na ordem de profundidade
 }
 const MAIN_B = new Set(["dock", "hut", "restaurant", "bar", "pool", "spa", "heli", "hotel", "lighthouse", ...LEISURE]);
 function buildCount(list) {                                        // construções de verdade x decorações; pisos e caminhos não contam
@@ -283,7 +282,7 @@ function entitiesCur(time) {
   const ents = [];
   for (const b of fixed.concat(state.buildings)) {
     if (tool && tool.moving === b) continue;
-    const d = DEFS[b.t]; if (d.ground) continue; ents.push({ k: b.x + b.y + (d.w + d.h) / 2, f: () => Sprites.drawBuilding(ctx, b, time) });
+    const d = DEFS[b.t]; if (d.ground) continue; ents.push({ k: b.x + b.y + (d.w + d.h) / 2, f: () => { Sprites.drawBuilding(ctx, b, time); G2.drawSeasonDeco(ctx, time, [b], state.cur); } });   // enfeite de festa e bandeira junto do prédio: respeitam quem está na frente
   }
   for (const a of tourists) if (!a.hidden) ents.push({ k: a.x + a.y + .001, f: () => Sprites.drawPerson(ctx, a, time) });
   for (const a of crew) ents.push({ k: a.x + a.y + .002, f: () => Sprites.drawPerson(ctx, a, time) });

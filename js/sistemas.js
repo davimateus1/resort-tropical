@@ -558,14 +558,16 @@ const G2 = (() => {
     c.strokeStyle = "rgba(0,0,0,.25)"; c.lineWidth = 1; c.restore();
   }
   function setFlag(i, f) { state.flags = state.flags || {}; if (f) state.flags[i] = f; else delete state.flags[i]; if (typeof saveGame === "function") saveGame(); }
-  function drawSeasonWorld(c, time, noGift) {
+  function drawSeasonWorld(c, time, noGift, giftOnly) {
     const s = season(); if (!s) return;
+    if (!giftOnly) {
     if (s.id === "natal") natalDraw(c, time);
     else if (s.id === "carnaval") bulbs(time * 2, (px, py, on, i) => { c.fillStyle = GCOL[i % 5]; c.globalAlpha = on ? 1 : .45; c.beginPath(); c.arc(px, py - 3, 3, 0, 7); c.fill(); });
     if (s.id === "carnaval") streamers(c, time);
     if (s.id === "junina") { fire(c, time); flags(c, time); }
     if (s.id === "pascoa") eggs(c, time);
     if (s.id === "halloween") lanterns(c, time);
+    }
     c.globalAlpha = 1;
     const g = noGift ? null : sn.gift;
     if (g && s.gift === "mascara") drawMask(c, time, g);
@@ -613,14 +615,14 @@ const G2 = (() => {
       if (!sn.conf) sn.conf = Array.from({ length: 90 }, (_, i) => ({ x: Math.random(), y: Math.random(), s: .5 + Math.random() * 1.1, p: Math.random() * 6, col: GCOL[i % 5] }));
       c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
       for (const f of sn.conf) {
-        const x = ((f.x * W + Math.sin(time / 700 + f.p) * 26) % W + W) % W, y = ((f.y * H + time * .05 * f.s) % H + H) % H;
+        const x = ((f.x * W + Math.sin(time / 700 + f.p) * 26 - cam.x * cam.z) % W + W) % W, y = ((f.y * H + time * .05 * f.s - cam.y * cam.z) % H + H) % H;   // anda junto com o mapa ao arrastar
         c.fillStyle = f.col; c.save(); c.translate(x, y); c.rotate(time / 400 * f.s + f.p); c.fillRect(-3, -1.5, 6, 3); c.restore();
       }
       c.restore(); return;
     }
     if (!sn.flakes) sn.flakes = Array.from({ length: 70 }, (_, i) => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2, s: .4 + Math.random() * .8, p: Math.random() * 6 }));
     c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath();
-    for (const f of sn.flakes) { const x = ((f.x * W + Math.sin(time / 1200 + f.p) * 18) % W + W) % W, y = ((f.y * H + time * .03 * f.s) % H + H) % H; c.moveTo(x + f.r, y); c.arc(x, y, f.r, 0, 7); }
+    for (const f of sn.flakes) { const x = ((f.x * W + Math.sin(time / 1200 + f.p) * 18 - cam.x * cam.z) % W + W) % W, y = ((f.y * H + time * .03 * f.s - cam.y * cam.z) % H + H) % H; c.moveTo(x + f.r, y); c.arc(x, y, f.r, 0, 7); }
     c.fill(); c.restore();
   }
 
@@ -1044,7 +1046,7 @@ const G2 = (() => {
       c.globalCompositeOperation = "multiply"; const m = 1 - .4 * k; c.fillStyle = `rgb(${Math.round(255 * (1 - .32 * k))},${Math.round(255 * (1 - .24 * k))},${Math.round(255 * m + 20)})`; c.fillRect(0, 0, W, H);
       c.globalCompositeOperation = "source-over"; c.lineWidth = 1.7; c.strokeStyle = `rgba(225,240,255,${.8 * k})`; c.beginPath();
       const n = Math.round(150 * k) + 30;
-      for (let i = 0; i < n; i++) { const sp = .75 + (i % 5) * .12, x = ((i * 137.5) % (W + 80)) - 40 + (time * .06 * sp) % 40, y = ((time * sp * .9 + i * 83.3) % (H + 60)) - 30; c.moveTo(x, y); c.lineTo(x - 5, y + 16); }
+      for (let i = 0; i < n; i++) { const sp = .75 + (i % 5) * .12, x = ((((i * 137.5 - cam.x * cam.z) % (W + 80)) + W + 80) % (W + 80)) - 40 + (time * .06 * sp) % 40, y = ((((time * sp * .9 + i * 83.3 - cam.y * cam.z) % (H + 60)) + H + 60) % (H + 60)) - 30; c.moveTo(x, y); c.lineTo(x - 5, y + 16); }
       c.stroke();
       if (performance.now() > wx.thunder && wx.rain && performance.now() - wx.rain.t0 < (wx.rain.dur - 8) * 1000) { wx.thunder = performance.now() + 9000 + Math.random() * 12000; wx.flash = 1; Audio_.sfx("thunder"); }
     }
@@ -1152,7 +1154,7 @@ const G2 = (() => {
         const p = (performance.now() - ev.cruise.t0) / 60000; if (p >= 1) ev.cruise = null;
         else { (() => { const o = offOf(0), q = offOf(state.cur); c.save(); c.translate(o[0] - q[0], o[1] - q[1]); drawShip(c, cruisePos(p), 560, time); c.restore(); })(); if (p > .3 && !ev.cruise.spawned) { ev.cruise.spawned = true; for (let i = 0; i < 8; i++) setTimeout(spawnTourist, i * 700); banner("Turistas do cruzeiro desembarcaram!"); } }
       }
-      drawFlag(c, time, state.cur); drawSeasonWorld(c, time);
+      drawSeasonWorld(c, time, false, true);                          // só o presente (enfeites e bandeira vão com cada prédio)
       if (festOn() && time - ev.confetti > 260) { ev.confetti = time; const a = Math.random() * 6.283, q = P(N / 2 + Math.cos(a) * 10, N / 2 + Math.sin(a) * 9); Sprites.fx.burst(q[0], q[1] - 30, "star", 4); }
     }
   };
