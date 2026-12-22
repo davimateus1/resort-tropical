@@ -282,36 +282,33 @@ const G2 = (() => {
     if (rg.r && performance.now() > rg.r.t0 + rg.r.dur * 1000) rg.r = null;
     if (!rg.r && t > rg.next && !dlgOpen && state.story.ch >= 3 && dayK() > .6 && !wx.rain && !wx.bow) {
       rg.next = t + (10 + Math.random() * 8) * 60000;
-      rg.r = { t0: performance.now(), dur: 40, boats: [{ lane: .2, sp: 1, col: "#e8453c", got: false }, { lane: .27, sp: 1.3, col: "#3a8fd8", got: false }, { lane: .34, sp: .85, col: "#f2c230", got: false }] };
+      rg.r = { t0: performance.now(), dur: 40, boats: [{ lane: 0, sp: 1, k: 0, got: false }, { lane: 1, sp: 1.3, k: 1, got: false }, { lane: 2, sp: .85, k: 2, got: false }] };
       banner("Regata! Toque nos barcos a vela para ganhar prêmios"); Audio_.sfx("party");
     }
   }
-  const rgPos = b => { const u = (performance.now() - rg.r.t0) / 1000 / rg.r.dur * b.sp; return [-90 + u * (W + 180), H * b.lane + Math.sin(performance.now() / 500 + b.lane * 9) * 3]; };
-  function drawRegata(c, time) {
-    if (!rg.r) return;
-    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // os barcos navegam no mar em frente à ilha atual (fileiras de tiles só de água), presos ao mapa; desenhados no espaço da ilha
+  function rgLane(b) {
+    let ymax = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (terrain[y][x]) ymax = y;
+    return ymax + 3.6 + b.lane * 1.8;
+  }
+  const rgPos = b => { const u = (performance.now() - rg.r.t0) / 1000 / rg.r.dur * b.sp; return P(-8 + u * (N + 16), rgLane(b)); };
+  function drawRegata(c, time) {                                    // chamado dentro de at(ilha atual), depois das construções
+    if (!rg.r) return; const FX = FXA(); if (!FX) return;
     for (const b of rg.r.boats) {
-      if (b.got) continue; const [x, y] = rgPos(b); if (x > W + 90) continue;
-      c.save(); c.translate(x, y);
-      c.fillStyle = "rgba(255,255,255,.55)"; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(-44 - i * 16, 12 + (i % 2) * 2, 12 - i * 2, 2.6, 0, 0, 7); c.fill(); }
-      c.beginPath(); c.moveTo(-34, 0); c.lineTo(36, 0); c.quadraticCurveTo(30, 16, 14, 16); c.lineTo(-22, 16); c.quadraticCurveTo(-34, 12, -34, 0); c.closePath(); c.fillStyle = b.col; c.fill(); c.strokeStyle = "#3a1a10"; c.lineWidth = 1.6; c.stroke();
-      c.fillStyle = "#fff"; c.fillRect(-33, 3, 68, 3);
-      c.strokeStyle = "#5a3a1c"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -58); c.stroke();
-      c.fillStyle = "#fff8ea"; c.strokeStyle = "rgba(40,20,5,.45)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(3, -56); c.lineTo(3, -6); c.lineTo(34, -8); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = b.col; c.beginPath(); c.moveTo(-3, -50); c.lineTo(-3, -6); c.lineTo(-22, -4); c.closePath(); c.fill(); c.stroke();
-      c.globalAlpha = .5 + .4 * Math.sin(time / 200 + b.lane * 20); c.fillStyle = "#fff6b0"; c.beginPath(); c.arc(30, -24, 3, 0, 7); c.fill();
-      c.restore();
+      if (b.got) continue; const [x, y] = rgPos(b), sp = FX.yacht(b.k, Math.floor(time / 170 + b.k * 3) % 8);
+      c.drawImage(sp.cv, Math.round(x + sp.x), Math.round(y + sp.y));
+      c.globalAlpha = .55 + .35 * Math.sin(time / 220 + b.k * 2); c.fillStyle = "#fff6b0"; c.beginPath(); c.arc(x + 4, y - 150, 2.5, 0, 7); c.fill(); c.globalAlpha = 1;   // brilho no topo: dá para tocar
     }
-    c.restore();
   }
   function clickRegata(sx, sy) {
     if (!rg.r) return false;
+    const [gx, gy] = toWorld(sx, sy), [ox, oy] = offOf(state.cur);
     for (const b of rg.r.boats) {
       if (b.got) continue; const [x, y] = rgPos(b);
-      if (Math.abs(sx - x) < 44 && Math.abs(sy - (y - 22)) < 46) {
+      if (Math.abs(gx - ox - x) < 42 && gy - oy < y + 18 && gy - oy > y - 155) {
         b.got = true; const lucky = b.sp > 1.2 && Math.random() < .4, sh = 300 * state.lvl + 400;
         if (lucky) state.gold++; else { state.shells += sh; state.stats.earned += sh; }
-        Audio_.sfx("gift"); const [wx2, wy2] = toWorld(sx, sy); Sprites.fx.burst(wx2, wy2, "star", 18);
+        Audio_.sfx("gift"); Sprites.fx.burst(gx, gy, "star", 18);
         banner(lucky ? "O barco veloz deixou 1 concha dourada!" : "Prêmio da regata: " + sh + " conchas!"); saveGame(); refreshUI();
         if (rg.r.boats.every(q => q.got)) rg.r = null; return true;
       }
@@ -894,6 +891,12 @@ const G2 = (() => {
   }
   let tab = "story", progSig = "";
   const pbar = (c, m) => `<div class="pb"><i style="width:${Math.min(100, c / m * 100)}%"></i></div>`;
+  function progDots() {                                            // bolinha vermelha na aba que tem algo para receber
+    const n = { chal: chalReady(), trip: tripReady(), album: albReady() };
+    document.querySelectorAll("#progp [data-tab]").forEach(b => { let d = b.querySelector(".tdot"); const k = n[b.dataset.tab] || 0;
+      if (!k) { if (d) d.remove(); return; } if (!d) { d = document.createElement("i"); d.className = "tdot"; b.appendChild(d); } d.title = k + " para receber"; });
+    return n.chal + n.trip + n.album;
+  }
   function renderProg(force) {
     const el = $$("progp"); if (!el.classList.contains("open") && !force) return;
     let h = `<div class="tabs">${[["story", "História"], ["ach", "Conquistas"], ["chal", "Desafios"], ["sets", "Coleções"], ["trip", "Expedições"], ["album", "Álbum"], ["res", "Pesquisa"], ["team", "Equipe"], ["pre", "Prestígio"]].map(([k, n]) => `<button class="btn ${tab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>`;
@@ -932,6 +935,7 @@ const G2 = (() => {
     }
     const sig = h + state.gold; if (!force && sig === progSig) { updateTripTimers(); return; } progSig = sig; el.innerHTML = h;
     el.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; renderProg(true); });
+    progDots();
     el.querySelectorAll("[data-res]").forEach(b => b.onclick = () => { const r = RESEARCH.find(x => x.id === b.dataset.res), l = rl(r.id), c = r.cost[l]; if (state.gold < c) return; state.gold -= c; state.rs[r.id] = l + 1; Audio_.sfx("upgrade"); saveGame(); refreshUI(); renderProg(true); });
     updateTripTimers();
     el.querySelectorAll("[data-trip-start]").forEach(b => b.onclick = () => tripStart(b.dataset.tripStart));
@@ -990,7 +994,7 @@ const G2 = (() => {
 
 
   /* ---------- clima: chuva tropical e arco-íris ---------- */
-  const wx = { next: 0, rain: null, bow: null, flash: 0, thunder: 0, geo: null };
+  const wx = { next: 0, rain: null, bow: null, flash: 0, thunder: 0 };
   const rainK = () => { if (!wx.rain) return 0; const t = (performance.now() - wx.rain.t0) / 1000, d = wx.rain.dur; return Math.max(0, Math.min(1, Math.min(t / 4, (d - t) / 6))); };
   const dayK = () => Math.max(0, 1 - skyState(gameHour()).n * 2.5);                     // arco-íris só de dia
   const bowK = () => { if (!wx.bow) return 0; const t = (performance.now() - wx.bow.t0) / 1000, d = wx.bow.dur; return Math.max(0, Math.min(1, Math.min(t / 3, (d - t) / 5))) * dayK(); };
@@ -1005,17 +1009,36 @@ const G2 = (() => {
     if (wx.bow && performance.now() > wx.bow.t0 + wx.bow.dur * 1000) wx.bow = null;
     Audio_.setRain(rainK());
   }
+  // arco-íris preso ao mapa: nasce atrás do vulcão (ou do rochedo) e se forma da esquerda para a direita
+  function bowGeo() {
+    const f = ISLANDS[state.cur].fixed[0], d = f && DEFS[f.t], [cx, cy] = d ? P(f.x + d.w / 2, f.y + d.h / 2) : P(N / 2, N / 2), R = d && d.w >= 5 ? 300 : 220;
+    return { cx, cy: cy + 10, R, k: 1.05, w: R * .04 };
+  }
   function clickRainbow(x, y) {
-    if (!wx.bow || wx.bow.got || !wx.geo || bowK() < .3) return false;
-    const { cx, cy, r0, r1 } = wx.geo, d = Math.hypot(x - cx, y - cy);
-    if (d < r0 - 6 || d > r1 + 6 || y > cy - 10) return false;
+    if (!wx.bow || wx.bow.got || bowK() < .3) return false;
+    const [gx, gy] = toWorld(x, y), [ox, oy] = offOf(state.cur), g = bowGeo(), dx = gx - ox - g.cx, dy = gy - oy - g.cy, e = Math.hypot(dx, dy / g.k);
+    if (dy > -20 || e < g.R - 7 * g.w - 14 || e > g.R + 14) return false;
     wx.bow.got = true; const lucky = Math.random() < .4, sh = 350 * state.lvl + 500;
     if (lucky) state.gold++; else state.shells += sh; state.stats.earned += lucky ? 0 : sh;
-    Audio_.sfx("gift"); Sprites.fx.burst(cam.x, cam.y, "star", 36); banner(lucky ? "O arco-íris deixou 1 concha dourada!" : "O arco-íris deixou " + sh + " conchas!");
+    Audio_.sfx("gift"); Sprites.fx.burst(gx, gy, "star", 36); banner(lucky ? "O arco-íris deixou 1 concha dourada!" : "O arco-íris deixou " + sh + " conchas!");
     saveGame(); refreshUI(); return true;
   }
+  const BOW = ["#ff5a4f", "#ff9a3c", "#ffe14a", "#6fd85f", "#3fb6f0", "#5a6cf0", "#a45cf0"];
+  function drawRainbow(c, time) {                                   // chamado no espaço da ilha atual, antes das construções (elas ficam na frente)
+    const b = bowK(); if (!b) return;
+    const g = bowGeo(), p = Math.min(1, (performance.now() - wx.bow.t0) / 6000), SEG = 48, sm = (a, z, v) => { const t = Math.max(0, Math.min(1, (v - a) / (z - a))); return t * t * (3 - 2 * t); };
+    const base = (wx.bow.got ? .16 : .3 + .05 * Math.sin(time / 700)) * b;
+    c.save(); c.lineWidth = g.w + .6; c.lineCap = "butt";
+    for (let s = 0; s < SEG; s++) {
+      const u0 = s / SEG, u1 = (s + 1) / SEG, um = (u0 + u1) / 2;
+      const a = base * sm(0, .22, um) * sm(0, .22, 1 - um) * sm(0, .12, p * 1.15 - um);   // pontas somem no chão; a frente do arco nasce suave
+      if (a < .01) continue; c.globalAlpha = a;
+      BOW.forEach((col, i) => { const r = g.R - i * g.w - g.w / 2; c.strokeStyle = col; c.beginPath(); c.ellipse(g.cx, g.cy, r, r * g.k, 0, Math.PI * (1 + u0), Math.PI * (1 + u1) + .004); c.stroke(); });
+    }
+    c.restore();
+  }
   function drawWeather(c, time) {
-    const k = rainK(), b = bowK(); if (!k && !b && !wx.flash) return;
+    const k = rainK(); if (!k && !wx.flash) return;
     c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (k) {
       c.globalCompositeOperation = "multiply"; const m = 1 - .4 * k; c.fillStyle = `rgb(${Math.round(255 * (1 - .32 * k))},${Math.round(255 * (1 - .24 * k))},${Math.round(255 * m + 20)})`; c.fillRect(0, 0, W, H);
@@ -1026,14 +1049,6 @@ const G2 = (() => {
       if (performance.now() > wx.thunder && wx.rain && performance.now() - wx.rain.t0 < (wx.rain.dur - 8) * 1000) { wx.thunder = performance.now() + 9000 + Math.random() * 12000; wx.flash = 1; Audio_.sfx("thunder"); }
     }
     if (wx.flash > 0) { c.globalAlpha = wx.flash * .55; c.fillStyle = "#e8f0ff"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; wx.flash = Math.max(0, wx.flash - .035); }
-    if (b) {
-      const cx = W * .5, cy = H * .5, R = Math.min(H * .36, W * .26), w = R * .05, cols = ["#ff4f4f", "#ff9a3c", "#ffe14a", "#5fd35f", "#3fb6f0", "#5a6cf0", "#a45cf0"];
-      wx.geo = { cx, cy, r0: R - 7 * w, r1: R };
-      const pulse = wx.bow && !wx.bow.got ? .3 + .07 * Math.sin(time / 260) : .1;
-      c.lineWidth = w + 1; c.globalAlpha = pulse * b;
-      cols.forEach((col, i) => { c.strokeStyle = col; c.beginPath(); c.arc(cx, cy, R - i * w - w / 2, Math.PI * 1.08, Math.PI * 1.92); c.stroke(); });
-      c.globalAlpha = 1;
-    }
     c.restore();
   }
 
@@ -1094,7 +1109,7 @@ const G2 = (() => {
   function tick_() {
     $$("stars").textContent = "★".repeat(stars()) + "☆".repeat(6 - stars()) + "  ·  charme " + Math.round(charm());
     storyTick(); giveAch(); refreshGoal(); dailyCheck(); weatherTick(Date.now()); staffTick(); seasonTick(); chalEnsure(); setsTick(); regataTick(Date.now()); if (typeof tutMaybe === "function") tutMaybe();
-    const n = Object.keys(state.ach).length; $$("progn").textContent = (albReady() + chalReady() + tripReady()) || "";
+    const n = Object.keys(state.ach).length; $$("progn").textContent = progDots() || "";
     const fb = $$("festbar"); if (festOn()) { fb.style.display = "block"; fb.textContent = "Festival " + fmtTime(state.festEnd - Date.now()); } else fb.style.display = "none";
     const t = Date.now();
     if (!ev.next) ev.next = t + 4 * 60 * 1000;
@@ -1108,7 +1123,7 @@ const G2 = (() => {
       state.rs = state.rs || {}; state.ach = state.ach || {}; state.album = state.album || {}; state.albumRw = state.albumRw || {}; state.sets = state.sets || {}; state.trips = state.trips || []; state.names = state.names || {}; state.flags = state.flags || {}; Object.entries(state.names).forEach(([i, n]) => { if (ISLANDS[i]) { ISLANDS[i].orig = ISLANDS[i].orig || ISLANDS[i].name; ISLANDS[i].name = n; } }); state.gifts = state.gifts || {}; state.story = state.story || { ch: 0, ph: 0 }; state.prestige = state.prestige || 0; state.staff = state.staff || {}; state.daily = state.daily || { last: "", streak: 0 };
       if (state.story.ph === 2) { state.story.ch++; state.story.ph = 0; }
     },
-    drawWeather, clickRainbow, startRain, STAFF, stf,
+    drawWeather, drawRainbow, clickRainbow, wx, startRain, STAFF, stf,
     starInfo: () => ({ sc: score(), next: STAR_T[stars()] || 0 }),
     openProg: t => { tab = t; togglePanel("progp"); renderProg(true); },
     researchReady: () => RESEARCH.filter(r => rl(r.id) < r.cost.length && state.gold >= r.cost[rl(r.id)]).map(r => r.name),
@@ -1131,7 +1146,7 @@ const G2 = (() => {
       c.textAlign = "start"; c.textBaseline = "alphabetic";
     },
     drawBelow(c, time) { drawLocked(c, time); },
-    FLAGS, setFlag, fishOpen, fishDbg: () => ({ on: fs.on, over: fs.over, score: fs.score, fish: fs.fish.map(f => ({ x: f.x, y: f.y, k: f.kind })) }), fishEnd, drawSnow, drawRegata, clickRegata, drawSeasonGlow, clickGift, drawSeasonDeco(c, time, list, i) { SL = list; try { drawFlag(c, time, i); drawSeasonWorld(c, time, true); } finally { SL = null; } }, season, giftPos: () => sn.gift && [sn.gift.x, sn.gift.y], giftSoon() { sn.next = 1; sn.gift = null; }, danceSoon() { sn.dance = 1; }, regataSoon() { rg.next = 1; rg.r = null; },
+    FLAGS, setFlag, fishOpen, fishDbg: () => ({ on: fs.on, over: fs.over, score: fs.score, fish: fs.fish.map(f => ({ x: f.x, y: f.y, k: f.kind })) }), fishEnd, drawSnow, drawRegata, rg, clickRegata, drawSeasonGlow, clickGift, drawSeasonDeco(c, time, list, i) { SL = list; try { drawFlag(c, time, i); drawSeasonWorld(c, time, true); } finally { SL = null; } }, season, giftPos: () => sn.gift && [sn.gift.x, sn.gift.y], giftSoon() { sn.next = 1; sn.gift = null; }, danceSoon() { sn.dance = 1; }, regataSoon() { rg.next = 1; rg.r = null; },
     drawAbove(c, time) {
       if (ev.cruise) {
         const p = (performance.now() - ev.cruise.t0) / 60000; if (p >= 1) ev.cruise = null;

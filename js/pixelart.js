@@ -1075,14 +1075,14 @@ const PixelArt = (() => {
   // barco alinhado ao eixo u (proa para +u); balança na água
   // barco alinhado ao eixo u (proa em +u): casco com tosado (proa mais alta), proa afilada, popa reta, faixa e linha d'água;
   // veleiro com vela grande inflada (testa no mastro, esteira na retranca, valuma curva), buja e estais; lancha/iate com cabine e para-brisa inclinado
-  function boat(b, u0, u1, vc, hw, H, R, kind) {
+  function boat(b, u0, u1, vc, hw, H, R, kind, acc = RED) {
     const bob = wave(1, u0) * 0.8, z = 1 + bob, L = u1 - u0, N = 26;
     const half = t => hw * (t < 0.55 ? 0.82 + 0.18 * Math.sin(t / 0.55 * Math.PI / 2) : Math.cos((t - 0.55) / 0.45 * Math.PI / 2) ** 0.8);   // meia-boca ao longo do casco
     const sheer = t => H + 3 * t * t, uu = t => u0 + L * t;
     const edge = (s, zz) => { const p = []; for (let i = 0; i <= N; i++) { const t = i / N; p.push(iso(uu(t), vc + s * half(t), zz === "d" ? z + sheer(t) : zz)); } return p; };
     const nearTop = edge(1, "d"), nearBot = edge(0.78, z - 1), farTop = edge(-1, "d");
     fill(b, [...nearTop, ...nearBot.slice().reverse()], (x, y) => CLOTH[3]);                                  // costado (lado de cá)
-    { const a = edge(1, z + 2.2), c = edge(1, z + 0.6); fill(b, [...a, ...c.slice().reverse()], () => kind === "sail" ? RED[1] : TEAL[1]); }   // faixa da linha d'água
+    { const a = edge(1, z + 2.2), c = edge(1, z + 0.6); fill(b, [...a, ...c.slice().reverse()], () => kind === "sail" ? acc[1] : TEAL[1]); }   // faixa da linha d'água
     { const a = edge(1, "d"); for (let i = 0; i < N; i++) { const p = a[i], q = a[i + 1]; b.line(p[0], p[1] + 3, q[0], q[1] + 3, kind === "yacht" ? TEAL[2] : kind === "motor" ? RED[2] : TEAL[2]); } }   // friso
     fill(b, [iso(u0, vc - hw * 0.82, z + H), iso(u0, vc + hw * 0.82, z + H), iso(u0, vc + hw * 0.7, z), iso(u0, vc - hw * 0.7, z)], () => CLOTH[1]);   // espelho de popa
     fill(b, [...nearTop, ...farTop.slice().reverse()], (x, y) => kind === "sail" ? WOOD[((x + 2 * y) >> 2) & 1 ? 4 : 3] : CLOTH[3]);   // convés
@@ -1100,10 +1100,10 @@ const PixelArt = (() => {
       { const p = iso(mu, vc, bz), q = iso(bu, vc, bz); b.line(p[0], p[1], q[0], q[1], WOOD[1]); b.line(p[0], p[1] + 1, q[0], q[1] + 1, WOOD[0]); }   // retranca
       const head = iso(mu, vc, mz - 14), tack = iso(u1 - L * 0.03, vc, z + sheer(0.97) + 1), clew = iso(mu + L * 0.05, vc + hw * 0.9, zd + 4);
       const jib = [head]; for (let k = 0; k <= 14; k++) { const s = k / 14; jib.push([head[0] + (clew[0] - head[0]) * s + Math.sin(s * Math.PI) * 5, head[1] + (clew[1] - head[1]) * s]); } jib.push(tack);
-      fill(b, jib, (x, y) => (y % 9 === 0 ? CLOTH[1] : x > tack[0] - 8 ? CLOTH[2] : CLOTH[3]));
+      fill(b, jib, acc === RED ? (x, y) => (y % 9 === 0 ? CLOTH[1] : x > tack[0] - 8 ? CLOTH[2] : CLOTH[3]) : (x, y) => (y % 9 === 0 ? acc[1] : x > tack[0] - 8 ? acc[2] : acc[3]));   // buja colorida = barco da regata
       const top = iso(mu, vc, mz); b.line(top[0], top[1], top[0], iso(mu, vc, zd)[1], POLE[0]); b.line(top[0] + 1, top[1], top[0] + 1, iso(mu, vc, zd)[1], POLE[2]);   // mastro
       b.line(top[0], top[1] + 14, tack[0], tack[1], POLE[1]); { const st = iso(u0, vc, z + H + 1); b.line(top[0], top[1], st[0], st[1], POLE[1]); }   // estais
-      fill(b, [[top[0] + 1, top[1]], [top[0] + 8 + Math.round(wave(2)), top[1] + 2], [top[0] + 1, top[1] + 4]], () => RED[3]);
+      fill(b, [[top[0] + 1, top[1]], [top[0] + 8 + Math.round(wave(2)), top[1] + 2], [top[0] + 1, top[1] + 4]], () => acc[3]);
     } else if (kind === "row") {                                                         // bote a remo: dois bancos e um remo apoiado
       for (const t of [0.3, 0.62]) { const p = iso(uu(t), vc - hw * 0.8, z + sheer(t) - 0.5), q = iso(uu(t), vc + hw * 0.8, z + sheer(t) - 0.5); b.line(p[0], p[1], q[0], q[1], WOOD[1]); }
       { const p = iso(uu(0.2), vc + hw * 1.6, z), q = iso(uu(0.75), vc - hw * 0.3, z + H + 1); b.line(p[0], p[1], q[0], q[1], WOOD[3]); b.rect(p[0] - 1, p[1] - 1, p[0] + 1, p[1], WOOD[2]); }
@@ -2711,6 +2711,15 @@ const PixelArt = (() => {
     CABLE_H: 138,
     egg: (k, r = 4) => memo("eg" + k + r, () => { const b = new P.Buf(4 * r + 4, 5 * r + 4); b.ox = -2 * r - 2; b.oy = -Math.round(2.5 * r) - 2; paintEgg(b, 0, 0, r * 0.78, r, k); return sprOut(b); }),
     pumpkin: (r, f = 0) => memo("pk" + r + "f" + f, () => { const b = new P.Buf(2 * r + 6, 2 * r + 8); b.ox = -r - 3; b.oy = -2 * r - 4; TT = f / 8; pumpkin(b, 0, -r, r, true); TT = 0; return sprOut(b); }),
+    // veleiro da regata navegando em +u (mesmo desenho dos barcos da marina, maior), com esteira de espuma; âncora = meio do casco na água
+    yacht: (k, f = 0) => memo("ya" + k + "f" + f, () => {
+      const b = new P.Buf(120, 190); b.ox = -60; b.oy = -160; TT = f / 8;
+      boat(b, -0.85, 0.85, 0, 0.38, 11, CLOTH, "sail", [PINK, TEAL, SUN, RED2][k % 4]);
+      const o = inkline(b);
+      for (let i = 0; i < 26; i++) { const t = i / 26, sp = 0.05 + t * 0.32;                  // esteira em V atrás da popa (sem contorno: é espuma)
+        for (const s of [-1, 1]) { const p = iso(-0.85 - t * 1.3, s * sp, 0); if ((i + f) % 4 < 2 || i % 3) o.pset(p[0], p[1] + 2, i < 9 ? WATER[4] : (i + f) & 1 ? WATER[4] : WATER[3]); } }
+      TT = 0; return sprOut(o, false);
+    }),
     gondola: (k) => memo("go" + k, () => { const b = new P.Buf(40, 46); b.ox = -20; b.oy = -3; cabin(b, [0, 0], [RED, SUN, TEAL, PINK][k % 4], MUS[k % MUS.length]); return sprOut(b); }),
   };
   function building(t, lv, roofHue, frame = 0) {

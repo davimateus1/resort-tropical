@@ -67,11 +67,11 @@ function render(time) {
   const at = i => { ctx.save(); const [ox, oy] = offOf(i); ctx.translate(ox, oy); };
   for (const i of ISL_ORDER) { at(i); i === state.cur ? groundCur(time) : groundOther(i, time); ctx.restore(); }
   lamps.length = 0; drawLinks(time, "deck");
-  for (const i of ISL_ORDER) { at(i); i === state.cur ? entitiesCur(time) : entitiesOther(i, time); ctx.restore(); }
+  for (const i of ISL_ORDER) { at(i); if (i === state.cur) { G2.drawRainbow(ctx, time); entitiesCur(time); G2.drawRegata(ctx, time); } else entitiesOther(i, time); ctx.restore(); }
   drawLinks(time, "top");
   for (const i of ISL_ORDER) { at(i); islandLabel(i, time); ctx.restore(); }
   Sprites.drawGulls(ctx, time);
-  drawNight(time); G2.drawWeather(ctx, time); G2.drawSnow(ctx, time); G2.drawRegata(ctx, time); clockTick();
+  drawNight(time); G2.drawWeather(ctx, time); G2.drawSnow(ctx, time); clockTick();
 
   // posição da barra de ações
   if (selected && !tool) {

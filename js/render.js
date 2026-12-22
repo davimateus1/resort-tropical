@@ -360,9 +360,19 @@ function drawNight(time) {
   for (const [x, y] of lamps) glow(x, y, 80, "255,225,150", .85 * k);
   for (const a of tourists) if (!a.hidden && k > .3) { const [x, y] = P(a.x, a.y); const [ox, oy] = offOf(state.cur); glow(x + ox, y + oy - 14, 26, "255,255,230", .18 * k); }
   ctx.restore();
-  // estrelas e lua (espaço da tela)
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 70; i++) { const x = (Math.sin(i * 91.7) * .5 + .5) * W, y = (Math.sin(i * 47.3 + 2) * .5 + .5) * H * .55, tw = .4 + .6 * Math.abs(Math.sin(time / 700 + i)); ctx.fillStyle = `rgba(255,255,240,${.35 * tw * k})`; ctx.fillRect(x, y, 1.6, 1.6); }
+  // estrelas refletidas no mar: presas ao mapa (grade do mundo) e só onde é água, nunca em cima da ilha
+  if (k > .2) {
+    const v0 = toWorld(0, 0), v1 = toWorld(W, H), G = 70, landAt = (x, y) => ISL_ORDER.some(i => { const [ox, oy] = offOf(i), u = (x - ox) / 32, w = (y - oy) / 16, tx = Math.floor((u + w) / 2), ty = Math.floor((w - u) / 2), T = ISL_T[i].terrain;
+      return tx >= -1 && ty >= -1 && tx <= N && ty <= N && ((T[ty] && T[ty][tx]) || (T[ty + 1] && T[ty + 1][tx]) || (T[ty] && T[ty][tx + 1])); });
+    ctx.globalCompositeOperation = "lighter";
+    for (let gy = Math.floor(v0[1] / G); gy <= v1[1] / G; gy++) for (let gx = Math.floor(v0[0] / G); gx <= v1[0] / G; gx++) {
+      const h = Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453, r = h - Math.floor(h); if (r > .45) continue;
+      const x = (gx + r * 2) * G, y = (gy + (r * 7 % 1)) * G; if (landAt(x, y)) continue;
+      const tw = .3 + .7 * Math.abs(Math.sin(time / (500 + r * 900) + r * 40)), [sx, sy] = toScreen(x, y);
+      ctx.fillStyle = `rgba(255,255,235,${.45 * tw * k})`; ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3);
+    }
+  }
   const mx = W - 200, my = 150, mg = ctx.createRadialGradient(mx, my, 6, mx, my, 160); mg.addColorStop(0, `rgba(230,240,255,${.35 * k})`); mg.addColorStop(1, "rgba(230,240,255,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - 160, my - 160, 320, 320);
   ctx.restore();
 }

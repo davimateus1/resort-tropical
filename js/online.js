@@ -5,7 +5,7 @@ const Online = (() => {
   const cfg = window.ONLINE || {}, ready = !!(cfg.url && cfg.key && window.supabase);
   const sb = ready ? window.supabase.createClient(cfg.url, cfg.key) : null;
   const OWNER = "ilha-owner", SYNC = "ilha-sync", PRIZE = "ilha-premio";   // de quem é o save deste aparelho / último "seen" sincronizado
-  let user = null, uname = "", synced = null, busy = false, status = "", view = "rank", scope = "geral", mode = "entrar", msg = "";
+  let user = null, uname = "", synced = null, busy = false, status = "", view = "rank", scope = "geral", metric = "nivel", mode = "entrar", msg = "";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
   const local = () => { saveGame(); try { return JSON.parse(ls.get(SAVE_KEY)); } catch (e) { return null; } };
@@ -126,13 +126,18 @@ const Online = (() => {
     };
   }
   async function renderRank(box) {
-    const { data, error } = await sb.rpc("ranking", { scope });
+    const ilhas = metric === "ilhas", { data, error } = await sb.rpc(ilhas ? "ranking_islands" : "ranking", { scope });
     if (!box.isConnected) return;
-    const tabs = `<div class="tabs sm"><button class="btn ${scope === "geral" ? "k-primary" : "k-wood"}" data-s="geral">Geral</button><button class="btn ${scope === "amigos" ? "k-primary" : "k-wood"}" data-s="amigos">Amigos</button></div>`;
+    const tab = (k, v, txt) => `<button class="btn ${(k === "s" ? scope : metric) === v ? "k-primary" : "k-wood"}" data-${k}="${v}">${txt}</button>`;
+    const tabs = `<div class="tabs sm">${tab("m", "nivel", "Nível")}${tab("m", "ilhas", "Ilhas (estrelas e charme)")}</div><div class="tabs sm">${tab("s", "geral", "Geral")}${tab("s", "amigos", "Amigos")}</div>`;
+    const val = r => ilhas ? `<i title="${r.stars} estrelas · charme ${r.charm}">${"★".repeat(r.stars) + "☆".repeat(6 - r.stars)} · ${r.charm}</i>`
+      : `<i>Nível ${r.lvl}${r.prestige ? " · " + "✦".repeat(Math.min(r.prestige, 5)) : ""}</i>`;
     box.innerHTML = tabs + (error ? `<small>${esc(tr(error))}</small>` : `<div class="rank wide">${data.map(r =>
-      `<div class="rk ${r.me ? "me" : ""}"><b>${r.pos}º</b><span>${esc(r.username)}</span><i>Nível ${r.lvl}${r.prestige ? " · " + "✦".repeat(Math.min(r.prestige, 5)) : ""}</i></div>`).join("") || "<small>Ninguém aqui ainda.</small>"}</div>
-      <small>O ranking conta o progresso verificado pelo servidor, que só sobe no ritmo possível jogando. ✦ = renascimentos.</small>`);
+      `<div class="rk ${r.me ? "me" : ""}"><b>${r.pos}º</b><span>${esc(r.username)}</span>${val(r)}${r.me ? "" : `<button class="btn k-green sm" data-ver="${esc(r.username)}">Ver resort</button>`}</div>`).join("") || "<small>Ninguém aqui ainda.</small>"}</div>
+      <small>${ilhas ? "Ilhas: estrelas do resort e charme de todas as suas ilhas, calculados pelo servidor a partir das construções." : "Nível: ✦ = renascimentos."} O ranking só conta o progresso verificado, que sobe no ritmo possível jogando.</small>`);
     box.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { scope = b.dataset.s; renderRank(box); });
+    box.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { metric = b.dataset.m; renderRank(box); });
+    box.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => visit(null, b.dataset.ver, b));
   }
   async function renderFriends(box) {
     const { data, error } = await sb.rpc("my_friends");
@@ -167,23 +172,20 @@ const Online = (() => {
   }
 
   // ---------- visitar a ilha de um amigo ----------
-  async function visit(id, nome, btn) {
-    btn.disabled = true; btn.textContent = "Abrindo…";
-    const { data, error } = await sb.rpc("friend_island", { other: id });
-    if (error || !data) { btn.disabled = false; btn.textContent = "Visitar"; return toast(error ? tr(error) : nome + " ainda não salvou nenhuma ilha na nuvem.", "#d33a2c"); }
-    const { data: gift } = await sb.rpc("claim_visit", { other: id });   // o servidor diz se esta visita vale presente hoje
-    if (gift) ls.set(PRIZE, JSON.stringify({ sh: 50 + 10 * state.lvl, k: Object.keys(RES)[Math.random() * 3 | 0], nome }));
+  async function visit(id, nome, btn) {                            // id = amigo (vale presente); sem id = alguém do ranking (só olhar)
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = "Abrindo…";
+    const { data, error } = await (id ? sb.rpc("friend_island", { other: id }) : sb.rpc("public_island", { name: nome }));
+    if (error || !data) { btn.disabled = false; btn.textContent = txt; return toast(error ? tr(error) : nome + " ainda não salvou nenhuma ilha na nuvem.", "#d33a2c"); }
+    let nota = "Só olhando: o presente de visita é para amigos";
+    if (id) {
+      const { data: gift } = await sb.rpc("claim_visit", { other: id });   // o servidor diz se esta visita vale presente hoje
+      if (gift) { const pz = { sh: 50 + 10 * state.lvl, k: Object.keys(RES)[Math.random() * 3 | 0], nome }; ls.set(PRIZE, JSON.stringify(pz)); nota = "Presente da visita: +" + pz.sh + " conchas e 1 " + RES[pz.k].name + " (você recebe ao voltar)"; }
+      else nota = "Presente da visita: 1 por amigo por dia";
+    }
     await upload();                                                  // o seu jogo fica salvo antes de sair
-    window.__importing = true; ls.set("ilha-visita", JSON.stringify(data));
+    window.__importing = true; ls.set("ilha-visita", JSON.stringify(data)); ls.set("ilha-visita-nota", nota);
     location.href = location.pathname + "?visita=" + encodeURIComponent(nome);
   }
-  if (VISITA) {                                                      // faixa no topo: de quem é a ilha e o caminho de volta
-    let pz = null; try { pz = JSON.parse(ls.get(PRIZE)); } catch (e) {}
-    const gift = pz && pz.nome === VISITA ? `<small>Presente da visita: +${pz.sh} conchas e 1 ${esc(RES[pz.k].name)} (você recebe ao voltar)</small>` : `<small>Presente da visita: 1 por amigo por dia</small>`;
-    document.body.insertAdjacentHTML("beforeend", `<div id="visitbar" class="card"><span><span>Visitando a ilha de <b>${esc(VISITA)}</b></span>${gift}</span><button class="btn k-primary" id="visback">Voltar para a minha ilha</button></div>`);
-    $("visback").onclick = () => { window.__importing = true; ls.del("ilha-visita"); location.href = location.pathname; };
-  }
-
   if (!VISITA) {                                                     // de volta da visita: entrega o presente no seu jogo
     let pz = null; try { pz = JSON.parse(ls.get(PRIZE)); } catch (e) {}
     if (pz && pz.sh > 0 && RES[pz.k]) {

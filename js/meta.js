@@ -119,18 +119,59 @@ const NEIGHBORS = [
 const VISIT_MS = 20 * 60 * 1000, GIFT_MS = 10 * 60 * 1000;
 const nbs = n => state.nb[n.id] || (state.nb[n.id] = { vt: 0, gt: 0, fr: 0 });
 const nbLvl = n => Math.max(2, state.lvl + n.off);
-function nbPreview(n) {
+// ilha de cada vizinho: montada sempre igual (semente pelo nome) com o que o nível dele libera; é a mesma que se vê ao visitar
+const NB_THEME = {
+  marina: { sig: ["icecream", "restaurant", "bar", "hut"], big: ["bar", "hut", "restaurant", "pool", "icecream", "spa", "hotel"], dec: ["umbrella", "palm", "surfboards", "hammock", "flamingo", "fruit", "tiki", "shellsculpt"] },
+  tito:   { sig: ["lighthouse", "restaurant", "bar", "hut"], big: ["bar", "restaurant", "hut", "lighthouse", "heli", "hotel", "kayak"], dec: ["palm", "tiki", "bonfire", "lantern", "totem", "bench", "umbrella"], dock: true },
+  flora:  { sig: ["fountain", "garden", "hut"], big: ["garden", "hut", "fountain", "garden", "spa", "restaurant", "hotel"], dec: ["flowerbed", "palm", "bench", "lantern", "flamingo", "statue", "archway", "dolphin"] },
+  zeca:   { sig: ["pool", "bar", "hut"], big: ["pool", "hut", "bar", "hotel", "restaurant", "stage", "icecream"], dec: ["umbrella", "palm", "tiki", "surfboards", "bonfire", "hammock", "totem"] }
+};
+const BEACHY = new Set(["palm", "umbrella", "surfboards", "hammock", "bonfire", "shellsculpt"]);
+function nbIsland(n) {
+  const L = nbLvl(n), th = NB_THEME[n.id], T = ISL_T[0].terrain, occ = Array.from({ length: N }, () => Array(N).fill(0)), out = [];
+  let sd = [...n.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 1; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const T_ = (x, y) => x >= 0 && y >= 0 && x < N && y < N ? T[y][x] : 0, mark = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (T_(i, j) || (i >= 0 && j >= 0 && i < N && j < N)) occ[j][i] = 1; };
+  for (const f of ISLANDS[0].fixed) mark(f.x - 1, f.y - 1, DEFS[f.t].w + 2, DEFS[f.t].h + 2);   // folga em volta do vulcão
+  const free = (t, x, y, gap, soil) => { const d = DEFS[t];
+    for (let j = -gap; j < d.h + gap; j++) for (let i = -gap; i < d.w + gap; i++) { const X = x + i, Y = y + j, inF = i >= 0 && j >= 0 && i < d.w && j < d.h;
+      if (inF && !(soil ? T_(X, Y) === soil : T_(X, Y) === 1 || T_(X, Y) === 2)) return false; if (X >= 0 && Y >= 0 && X < N && Y < N && occ[Y][X]) return false; }
+    return true; };
+  const lvOf = t => Math.max(1, Math.min(Sprites.MAXLV[t] || 1, 3, 1 + Math.floor(rnd() * (1 + L / 5))));
+  const put = (t, x, y, extra) => { mark(x, y, DEFS[t].w, DEFS[t].h); out.push(Object.assign({ t, x, y, lv: lvOf(t), t0: 0 }, extra)); };
+  const ok = t => DEFS[t] && (DEFS[t].lvl || 1) <= L, big = th.big.filter(ok), dec = th.dec.filter(ok), c = N / 2;
+  for (let k = 0, nb = Math.min(9, 1 + Math.floor(L / 2)); k < nb && big.length; k++) {          // prédios: os mais perto do centro, com 1 tile de folga
+    const t = big[k % big.length]; let best = null;
+    for (let a = 0; a < 400; a++) { const x = rnd() * N | 0, y = rnd() * N | 0; if (!free(t, x, y, 1, 2)) continue; const d = Math.hypot(x - c, y - c + 3) + rnd() * 4; if (!best || d < best.d) best = { x, y, d }; }
+    if (best) put(t, best.x, best.y);
+  }
+  if (th.dock) for (let a = 0; a < 2000; a++) { const x = rnd() * N | 0, y = rnd() * N | 0;          // cais na beira, com água a leste ou ao sul
+    if (!free("dock", x, y, 0)) continue; const w = (i, j) => !T_(i, j), e = w(x + 2, y) + w(x + 2, y + 1), s = w(x, y + 2) + w(x + 1, y + 2);
+    if (e === 2 || s === 2) { put("dock", x, y, s > e ? { flip: true } : {}); break; } }
+  for (let k = 0, nd = Math.min(45, 10 + 2 * L); k < nd && dec.length; k++) {                     // enfeites: os de praia na areia, o resto na grama, perto dos prédios
+    const t = dec[(rnd() * dec.length) | 0], soil = BEACHY.has(t) && rnd() < .7 ? 1 : 2; let best = null;
+    for (let a = 0; a < 60; a++) { const x = rnd() * N | 0, y = rnd() * N | 0; if (!free(t, x, y, 0, soil)) continue;
+      const d = soil === 1 ? rnd() : Math.min(...out.map(b => Math.hypot(b.x - x, b.y - y))) + rnd() * 3; if (!best || d < best.d) best = { x, y, d }; }
+    if (best) put(t, best.x, best.y);
+  }
+  return out;
+}
+const nbCache = {};
+const nbBuild = n => { const k = n.id + nbLvl(n); return nbCache[k] || (nbCache[k] = nbIsland(n)); };
+function nbPreview(n) {                                            // retrato: o prédio principal da ilha dele no meio, uma palmeira atrás e o dono na frente
   const c = document.createElement("canvas"); c.width = 170; c.height = 96; const g = c.getContext("2d");
-  const sky = g.createLinearGradient(0, 0, 0, 96); sky.addColorStop(0, "#8fdcf2"); sky.addColorStop(1, "#43b8d8"); g.fillStyle = sky; g.fillRect(0, 0, 170, 96);
-  g.fillStyle = "#f0d9a0"; g.beginPath(); g.ellipse(85, 70, 80, 22, 0, 0, 7); g.fill(); g.fillStyle = "#6cc04a"; g.beginPath(); g.ellipse(85, 66, 66, 17, 0, 0, 7); g.fill();
-  n.show.slice().sort((p, q) => (p[0] === "pool") - (q[0] === "pool")).forEach(([t, lv], i) => {
-    const sp = Sprites.buildingSprite(t, lv), [fw, fh] = Sprites.FP[t], k = t === "pool" ? .36 : fw === 1 ? .62 : .46;
-    const cx = [40, 92, 140][i], gy = 78 + (i === 1 ? 5 : 0), ox = cx, oy = gy - (fw + fh) * 8 * k;
-    const put = q => g.drawImage(q.cv, ox + q.x * k, oy + q.y * k, q.w * k, q.h * k);
-    put(sp); if (sp.crown) put(sp.crown);
-  });
-  const pr = Sprites.personSprite(n.look, 1, "cheer", 0); g.drawImage(pr.cv, 14 + pr.x * .9, 92 + pr.y * .9, pr.w * .9, pr.h * .9);
+  const sea = g.createLinearGradient(0, 0, 0, 96); sea.addColorStop(0, "#8fdcf2"); sea.addColorStop(1, "#43b8d8"); g.fillStyle = sea; g.fillRect(0, 0, 170, 96);
+  g.fillStyle = "#f0d9a0"; g.beginPath(); g.ellipse(85, 74, 82, 20, 0, 0, 7); g.fill(); g.fillStyle = "#6cc04a"; g.beginPath(); g.ellipse(85, 71, 66, 15, 0, 0, 7); g.fill();
+  const bs = nbBuild(n), area = b => DEFS[b.t].w * DEFS[b.t].h, main = NB_THEME[n.id].sig.map(t => bs.find(b => b.t === t)).find(Boolean) || bs.filter(b => b.t !== "dock").sort((p, q) => area(q) - area(p) || q.lv - p.lv)[0];
+  const draw = (t, lv, cx, gy, maxH, maxW) => { const sp = Sprites.buildingSprite(t, lv), [fw, fh] = Sprites.FP[t], k = Math.min(.6, maxH / sp.h, maxW / sp.w), oy = gy - (fw + fh) * 16 * k;
+    const put = q => g.drawImage(q.cv, cx + q.x * k, oy + q.y * k, q.w * k, q.h * k); put(sp); if (sp.crown) put(sp.crown); };
+  if (main && main.t !== "palm") draw("palm", 2, 24, 74, 58, 60);
+  if (main) draw(main.t, main.lv, 85, 86, 78, 100);
+  const pr = Sprites.personSprite(n.look, 1, "cheer", 0); g.drawImage(pr.cv, 150 + pr.x * .85, 92 + pr.y * .85, pr.w * .85, pr.h * .85);
   return c;
+}
+function nbSave(n) {                                               // save só para olhar: o seu jogo com uma única ilha, a do vizinho
+  const s = JSON.parse(JSON.stringify(Object.assign({}, state, { buildings: undefined })));
+  return Object.assign(s, { islands: [{ buildings: nbBuild(n).map(b => Object.assign({}, b, { t0: now() })), exp: 3 }], cur: 0, lvl: nbLvl(n), links: {}, nb: {} });
 }
 
 /* ---------- ranking amigável com os vizinhos ---------- */
@@ -169,18 +210,27 @@ function updateNb() {
     const n = NEIGHBORS.find(x => x.id === card.dataset.id), st = nbs(n), tv = st.vt + VISIT_MS - now(), tg = st.gt + GIFT_MS - now();
     card.querySelector(".hearts").textContent = "♥".repeat(st.fr % 5) + "♡".repeat(5 - st.fr % 5) + "  (" + st.fr + ")";
     const bv = card.querySelector('[data-a="visit"]'), bg = card.querySelector('[data-a="gift"]');
-    bv.disabled = tv > 0; bv.textContent = tv > 0 ? "Visitar " + fmtTime(tv) : "Visitar";
+    bv.textContent = tv > 0 ? "Visitar (presente em " + fmtTime(tv) + ")" : "Visitar (+presente)";
     bg.disabled = tg > 0; bg.innerHTML = tg > 0 ? "Presente " + fmtTime(tg) : "Presentear 1 " + ico(n.likes);
   });
 }
-function visitNb(n) {
-  const st = nbs(n); if (now() < st.vt + VISIT_MS) return;
-  st.vt = now(); const sh = 30 + nbLvl(n) * 8; gain(sh); addXp(6);
-  let txt = "+" + sh; if (Math.random() < .3) { const k = Object.keys(RES)[Math.random() * 3 | 0]; state.res[k] += 2; txt += " {" + k + "}+2"; }
-  floats.push({ x: cam.x, y: cam.y - 20, text: txt, t: performance.now() });
-  Audio_.sfx("gift"); toast(n.name + " adorou sua visita! " + txt.replace(/\{(\w+)\}/g, (_, k) => RES[k].icon), "#2b8f3a");
-  Sprites.fx.burst(cam.x, cam.y, "sparkle", 14); saveGame(); refreshUI(); updateNb();
+function visitNb(n) {                                              // entra na ilha do vizinho para ver; o presente vale a cada 20 min
+  const st = nbs(n); let nota = "Presente da visita: volta em " + fmtTime(st.vt + VISIT_MS - now());
+  if (now() >= st.vt + VISIT_MS) {
+    st.vt = now(); const sh = 30 + nbLvl(n) * 8; gain(sh); addXp(6); nota = "Você ganhou +" + sh + " conchas pela visita";
+    if (Math.random() < .3) { const k = Object.keys(RES)[Math.random() * 3 | 0]; state.res[k] += 2; nota += " e 2 " + RES[k].name; }
+    Audio_.sfx("gift");
+  }
+  saveGame(); window.__importing = true;
+  try { localStorage.setItem("ilha-visita", JSON.stringify(nbSave(n))); localStorage.setItem("ilha-visita-nota", nota); } catch (e) {}
+  location.href = location.pathname + "?visita=" + encodeURIComponent(n.name);
 }
+if (VISITA) addEventListener("DOMContentLoaded", () => {           // faixa da visita: de quem é a ilha e o caminho de volta
+  let nota = ""; try { nota = localStorage.getItem("ilha-visita-nota") || ""; } catch (e) {}
+  const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+  document.body.insertAdjacentHTML("beforeend", `<div id="visitbar" class="card"><span><span>Visitando a ilha de <b>${esc(VISITA)}</b></span>${nota ? "<small>" + esc(nota) + "</small>" : ""}</span><button class="btn k-primary" id="visback">Voltar para a minha ilha</button></div>`);
+  $("visback").onclick = () => { window.__importing = true; try { localStorage.removeItem("ilha-visita"); localStorage.removeItem("ilha-visita-nota"); } catch (e) {} location.href = location.pathname; };
+});
 function giftNb(n) {
   const st = nbs(n); if (now() < st.gt + GIFT_MS) return;
   const k = n.likes; if (state.res[k] < 1) { toast("Você precisa de 1 " + RES[k].name); return; }

@@ -206,7 +206,7 @@ canvas.panning{cursor:grabbing}
 #accp .addf{flex-direction:row}#accp .addf input{flex:1;min-width:0}
 #accp .tabs{display:flex;gap:6px}#accp .tabs .btn{flex:1;height:32px;font-size:13px}#accp .tabs.sm .btn{height:26px;font-size:12px}
 :is(#accp,#gate) .row2{display:flex;gap:8px}:is(#accp,#gate) .row2 .btn{flex:1;height:32px;font-size:12px;padding:0 8px}
-#accp .rank.wide{max-width:none;max-height:none}#accp .rank .btn.sm{height:24px;font-size:11px;padding:0 8px}
+#accp .rank.wide{max-width:none;max-height:none}#accp .rank .btn.sm{height:24px;font-size:11px;padding:0 8px;width:auto;white-space:nowrap;flex:none}
 #advp{position:fixed;right:16px;bottom:90px;width:min(400px,92vw);max-height:62vh;z-index:6}
 #advp .prow{padding:6px 8px}#advp .tx{font-size:12px}#advp .tx b{font-size:13px}
 #advp .qbtn{height:30px;font-size:12px;padding:0 10px;flex:none}
@@ -258,3 +258,5 @@ canvas.panning{cursor:grabbing}
 #visitbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;color:#4a2c0c;font-size:15px;max-width:calc(100vw - 32px)}
 #visitbar>span{display:flex;flex-direction:column;gap:2px;min-width:min(300px,70vw)}#visitbar>span>span{white-space:nowrap}#visitbar small{font-size:12px;color:#2b6a1a}#visitbar .btn{width:auto;height:38px;font-size:14px;padding:0 14px;white-space:nowrap}
 @media (max-width:640px){#visitbar{flex-direction:column;gap:6px;font-size:14px;text-align:center}}
+#progp .tabs .btn{position:relative;overflow:visible}
+.tdot{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#d33a2c;border:2px solid #fff;box-shadow:0 1px 0 rgba(60,30,10,.5);pointer-events:none}
