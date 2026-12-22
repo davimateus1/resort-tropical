@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no"
+    />
+    <title>Resort Tropical</title>
+    <meta
+      name="description"
+      content="Resort Tropical: construa e administre seu resort numa ilha, receba turistas e conquiste um arquipélago."
+    />
+    <meta name="theme-color" content="#2aa7c9" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%232aa7c9'/%3E%3Cellipse cx='32' cy='44' rx='24' ry='10' fill='%23f2d08a'/%3E%3Cpath d='M32 44 C31 34 33 26 31 18' stroke='%236b4a22' stroke-width='3' fill='none'/%3E%3Cpath d='M31 18 C22 14 16 18 13 22 C20 19 26 19 31 18 Z M31 18 C40 14 47 18 50 23 C43 20 37 19 31 18 Z M31 18 C28 10 33 6 38 8 C34 10 33 14 31 18 Z' fill='%233b9b4a'/%3E%3Ccircle cx='48' cy='14' r='6' fill='%23ffd23a'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="css/estilo.css" />
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+
+    <div id="hud">
+      <div class="card">
+        <div id="name">Ilha Paraíso</div>
+        <div id="lvl">
+          <div id="star">1</div>
+          <div id="xpbar">
+            <div id="xpfill"></div>
+            <div id="xptxt"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card stat">
+        <img class="ico" data-ico="shell" /><span id="shells">0</span>
+      </div>
+      <div class="card stat">
+        <img class="ico" data-ico="gold" /><span id="gold">0</span>
+      </div>
+      <div class="card stat" style="font-size: 15px; gap: 12px">
+        <span title="Turistas na ilha"
+          ><img class="ico" data-ico="tourist" /><span id="ntour">0</span></span
+        ><span title="Felicidade média"
+          ><img class="ico" data-ico="smile" /><span id="happy">–</span></span
+        >
+      </div>
+      <div class="card stat" style="font-size: 15px; gap: 12px">
+        <span title="Coco"
+          ><img class="ico" data-ico="coco" /><span id="r-coco">0</span></span
+        ><span title="Manga"
+          ><img class="ico" data-ico="manga" /><span id="r-manga">0</span></span
+        ><span title="Hibisco"
+          ><img class="ico" data-ico="hibisco" /><span id="r-hibisco"
+            >0</span
+          ></span
+        >
+      </div>
+    </div>
+
+    <div id="tools">
+      <button class="btn k-teal" id="zin" title="Aproximar">
+        <img data-ico="zoomin" />
+      </button>
+      <button class="btn k-teal" id="zout" title="Afastar">
+        <img data-ico="zoomout" />
+      </button>
+      <button class="btn k-blue" id="rotbtn" title="Girar construção (R)">
+        <img data-ico="rotate" />
+      </button>
+      <button class="btn k-teal" id="zhome" title="Centralizar">
+        <img data-ico="compass" />
+      </button>
+      <button class="btn k-coral" id="photo" title="Tirar foto do resort (P)">
+        <img data-ico="camera" />
+      </button>
+      <button class="btn k-green" id="mute" title="Som">
+        <img id="muteimg" data-ico="soundon" />
+      </button>
+      <button class="btn k-pink" id="accbtn" title="Conta online">
+        <img data-ico="tourist" />
+      </button>
+      <button class="btn k-wood" id="reset" title="Reiniciar jogo">
+        <img data-ico="gear" />
+      </button>
+    </div>
+
+    <div id="actions">
+      <div id="ainfo" class="card"></div>
+      <div class="row">
+        <button class="btn k-green" id="aup">
+          <img data-ico="up" /> Melhorar</button
+        ><button class="btn" id="aspeed">
+          <img class="ico" data-ico="gold" /> Acelerar (1)</button
+        ><button class="btn" id="astore">Guardar</button
+        ><button class="btn k-blue" id="arot">
+          <img data-ico="rotate" /> Girar</button
+        ><button class="btn k-wood" id="aroof" style="display: none">
+          Telhado</button
+        ><button class="btn k-teal" id="amove">
+          <img data-ico="swap" /> Mover</button
+        ><button class="btn k-coral" id="asell">
+          <img data-ico="shell" /> Vender
+        </button>
+      </div>
+    </div>
+    <div id="toast"></div>
+
+    <div id="clock"></div>
+    <div id="spec"></div>
+    <div id="flash"></div>
+    <button class="btn k-primary" id="advbtn" title="Dicas de melhorias">
+      <img data-ico="bulb" /><b class="badge" id="advn"></b>
+    </button>
+    <div id="tut">
+      <div class="card">
+        <h3 id="tut-h"></h3>
+        <p id="tut-p"></p>
+        <div class="dots" id="tut-d"></div>
+        <div class="row">
+          <button class="btn k-wood" id="tut-skip">Pular</button
+          ><button class="btn k-primary" id="tut-next">Próximo</button>
+        </div>
+      </div>
+    </div>
+    <input
+      type="file"
+      id="savefile"
+      accept="application/json,.json"
+      style="display: none"
+    />
+    <div id="tconf">
+      <button class="btn k-primary" id="tok">Construir</button
+      ><button class="btn k-wood" id="tno">Cancelar</button>
+    </div>
+    <div id="advp" class="card panel col"></div>
+    <div id="cfgp" class="card panel col"></div>
+    <div id="accp" class="card panel col"></div>
+    <div id="bottom">
+      <div id="shop" class="card panel"></div>
+      <div id="inv" class="card panel"></div>
+      <div id="quests" class="card panel col"></div>
+      <div id="map" class="card panel"></div>
+      <div id="ship" class="card panel col"></div>
+      <div id="nbp" class="card panel"></div>
+      <div id="dock">
+        <button class="btn dbtn k-primary" id="shopbtn">
+          <img class="ico" data-ico="shop" /> Loja
+        </button>
+        <button class="btn dbtn k-green" id="invbtn">
+          <img class="ico" data-ico="bag" /> Estoque<b
+            class="badge"
+            id="invn"
+          ></b>
+        </button>
+        <button class="btn dbtn k-blue" id="questbtn">
+          <img class="ico" data-ico="scroll" /> Missões<b
+            class="badge"
+            id="questn"
+          ></b>
+        </button>
+        <button class="btn dbtn k-teal" id="mapbtn">
+          <img class="ico" data-ico="map" /> Mapa
+        </button>
+        <button class="btn dbtn k-pink" id="nbbtn">
+          <img class="ico" data-ico="tourist" /> Vizinhos
+        </button>
+        <button class="btn dbtn" id="shipbtn">
+          <img class="ico" data-ico="gift" /> <span id="shiptxt">Remessa</span>
+        </button>
+        <button class="btn" id="collect">
+          <img class="ico" data-ico="chest" /> Coletar tudo (<span id="ncol"
+            >0</span
+          >)
+        </button>
+      </div>
+      <div id="hint">
+        Arraste para mover o mapa · Roda = zoom · R gira a construção · Clique
+        nos balões dos turistas e nas arcas · Esc cancela
+      </div>
+    </div>
+
+    <script src="js/pixel.js"></script>
+    <script src="js/pixelart.js"></script>
+    <script src="js/sprites.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/sistemas.js"></script>
+    <script src="js/base.js"></script>
+    <script src="js/estado.js"></script>
+    <script src="js/entrada.js"></script>
+    <script src="js/economia.js"></script>
+    <script src="js/turistas.js"></script>
+    <script src="js/interface.js"></script>
+    <script src="js/meta.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/assistente.js"></script>
+    <script src="js/equipe.js"></script>
+    <script src="js/inicio.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <script src="online-config.js"></script>
+    <script src="js/online.js"></script>
+  </body>
+</html>
