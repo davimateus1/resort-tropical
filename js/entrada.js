@@ -35,7 +35,7 @@ cv.addEventListener("pointerup", e => {
   const d = down; down = null; cv.classList.remove("panning");
   if (!d || d.drag || e.button !== 0) return;
   mouse.x = e.clientX; mouse.y = e.clientY;
-  if (travelling()) return;
+  if (travelling() || VISITA) return;                          // visita: só olhar (arrastar e zoom continuam)
   if (tool && e.pointerType === "touch") { pendingTouch = true; document.getElementById("tconf").classList.add("on"); return; }   // celular: toque posiciona, botão confirma
   if (tool) { tryPlace(); return; }
   if (G2.clickRainbow(e.clientX, e.clientY) || G2.clickGift(e.clientX, e.clientY) || G2.clickRegata(e.clientX, e.clientY)) return;

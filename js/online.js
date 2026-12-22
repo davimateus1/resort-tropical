@@ -22,7 +22,7 @@ const Online = (() => {
     window.__importing = true; ls.set(SAVE_KEY, JSON.stringify(data)); ls.set(OWNER, user.id); ls.set(SYNC, String(data.seen || 0)); location.reload();
   }
   async function firstSync() {
-    if (!user || synced === user.id) return; synced = user.id;
+    if (VISITA || !user || synced === user.id) return; synced = user.id;
     const { data: row, error } = await sb.from("saves").select("data").eq("user_id", user.id).maybeSingle();
     if (error) { synced = null; setStatus("Sem conexão com a nuvem; o jogo continua salvando neste aparelho"); return; }
     const mine = local(), owner = ls.get(OWNER);
@@ -34,7 +34,7 @@ const Online = (() => {
     ls.set(OWNER, user.id); upload(true);
   }
   async function upload(first) {
-    if (!user || busy || ls.get(OWNER) !== user.id) return;
+    if (VISITA || !user || busy || ls.get(OWNER) !== user.id) return;
     const data = local(); if (!data) return;
     busy = true;
     try {
@@ -139,18 +139,33 @@ const Online = (() => {
     box.innerHTML = `<form id="addf" class="addf"><input id="addn" placeholder="Nome de usuário do amigo" maxlength="16"><button class="btn k-green" type="submit">Adicionar</button></form>
       <div class="rank wide">
       ${g("recebido").length ? "<b>Pedidos recebidos</b>" + g("recebido").map(f => row(f, `<button class="btn k-green sm" data-ok="${f.id}">Aceitar</button><button class="btn k-wood sm" data-no="${f.id}">Recusar</button>`)).join("") : ""}
-      <b>Amigos (${g("amigo").length})</b>${g("amigo").map(f => row(f, `<button class="btn k-wood sm" data-rm="${f.id}">Remover</button>`)).join("") || "<small>Adicione amigos pelo nome de usuário deles.</small>"}
+      <b>Amigos (${g("amigo").length})</b>${g("amigo").map(f => row(f, `<button class="btn k-green sm" data-vis="${f.id}" data-nome="${esc(f.username)}">Visitar</button><button class="btn k-wood sm" data-rm="${f.id}">Remover</button>`)).join("") || "<small>Adicione amigos pelo nome de usuário deles.</small>"}
       ${g("enviado").length ? "<b>Esperando resposta</b>" + g("enviado").map(f => row(f, `<button class="btn k-wood sm" data-rm="${f.id}">Cancelar</button>`)).join("") : ""}
       </div>`;
     const act = p => p.then(({ error }) => { if (error) toast(tr(error), "#d33a2c"); renderFriends(box); });
     box.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => act(sb.rpc("respond_friend", { other: b.dataset.ok, accept: true })));
     box.querySelectorAll("[data-no]").forEach(b => b.onclick = () => act(sb.rpc("respond_friend", { other: b.dataset.no, accept: false })));
+    box.querySelectorAll("[data-vis]").forEach(b => b.onclick = () => visit(b.dataset.vis, b.dataset.nome, b));
     box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { if (confirm("Tem certeza?")) act(sb.rpc("remove_friend", { other: b.dataset.rm })); });
     $("addf").onsubmit = async e => {
       e.preventDefault(); const n = $("addn").value.trim(); if (!n) return;
       const { data: m, error: er } = await sb.rpc("send_friend_request", { target: n });
       toast(er ? tr(er) : m, er ? "#d33a2c" : "#2b8f3a"); renderFriends(box);
     };
+  }
+
+  // ---------- visitar a ilha de um amigo ----------
+  async function visit(id, nome, btn) {
+    btn.disabled = true; btn.textContent = "Abrindo…";
+    const { data, error } = await sb.rpc("friend_island", { other: id });
+    if (error || !data) { btn.disabled = false; btn.textContent = "Visitar"; return toast(error ? tr(error) : nome + " ainda não salvou nenhuma ilha na nuvem.", "#d33a2c"); }
+    await upload();                                                  // o seu jogo fica salvo antes de sair
+    window.__importing = true; ls.set("ilha-visita", JSON.stringify(data));
+    location.href = location.pathname + "?visita=" + encodeURIComponent(nome);
+  }
+  if (VISITA) {                                                      // faixa no topo: de quem é a ilha e o caminho de volta
+    document.body.insertAdjacentHTML("beforeend", `<div id="visitbar" class="card"><span>Visitando a ilha de <b>${esc(VISITA)}</b></span><button class="btn k-primary" id="visback">Voltar para a minha ilha</button></div>`);
+    $("visback").onclick = () => { window.__importing = true; ls.del("ilha-visita"); location.href = location.pathname; };
   }
 
   // ---------- início ----------
@@ -162,7 +177,7 @@ const Online = (() => {
           const pw = prompt("Digite a sua nova senha (mínimo 8 caracteres):");
           if (pw) { const { error } = await sb.auth.updateUser({ password: pw }); toast(error ? tr(error) : "Senha trocada!", error ? "#d33a2c" : "#2b8f3a"); }
         }
-        if (user) gate(false);
+        if (user || VISITA) gate(false);
         else if (ev === "INITIAL_SESSION" && !(() => { try { return sessionStorage.getItem("ilha-semconta"); } catch (e) { return null; } })()) { mode = ls.get(OWNER) ? "entrar" : "criar"; gate(true); }
         if (user) { if (!uname) { const { data } = await sb.rpc("my_username"); uname = data || ""; } firstSync(); }
         render();

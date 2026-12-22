@@ -251,3 +251,10 @@ canvas.panning{cursor:grabbing}
 #cfgp .row2{display:flex;gap:8px}#cfgp .row2 .btn{flex:1;height:34px;font-size:12px;padding:0 8px}
 #cfgp small{font-size:11px;opacity:.75;line-height:1.3}
 #cfgp .row2 #rst,#cfgp .row2 #shelp{width:auto;flex:1;height:34px;font-size:12px;padding:0 8px;min-width:0}
+
+/* visita à ilha de um amigo: só olhar (sem construir, coletar, menus ou diálogos do jogo dele) */
+.visita #bottom,.visita #actions,.visita #tconf,.visita #advbtn,.visita #dlg,.visita #daily,.visita #tut,.visita #goal,.visita #festbar,.visita #toast,.visita #banner,
+.visita #hud .stat,.visita #rotbtn,.visita #mute,.visita #accbtn,.visita #reset,.visita .panel{display:none!important}
+#visitbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;color:#4a2c0c;font-size:15px;max-width:calc(100vw - 32px)}
+#visitbar .btn{width:auto;height:38px;font-size:14px;padding:0 14px;white-space:nowrap}
+@media (max-width:640px){#visitbar{flex-direction:column;gap:6px;font-size:14px;text-align:center}}

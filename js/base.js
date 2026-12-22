@@ -5,7 +5,9 @@
    Jogo original. Toda a arte é desenhada em código.
    ============================================================ */
 const N = 36;                      // mapa N x N tiles
-const SAVE_KEY = "ilha-paraiso-v1";
+const VISITA = new URLSearchParams(location.search).get("visita");   // visitando a ilha de um amigo: abre o save dele numa chave à parte, só para ver
+const SAVE_KEY = VISITA ? "ilha-visita" : "ilha-paraiso-v1";
+if (VISITA) document.body.classList.add("visita");
 const P = (x, y) => [(x - y) * 32, (x + y) * 16];   // tile -> mundo (px)
 const hsl = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
 const EDGE = "rgba(0,0,0,.18)";
