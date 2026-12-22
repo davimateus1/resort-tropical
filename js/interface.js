@@ -90,7 +90,7 @@ function renderCfg() {
     <label><span>Gráficos</span><button class="btn qbtn ${eco ? "k-wood" : "k-primary"}" id="qbtn" style="height:30px;padding:0 12px">${eco ? "Econômico (mais fluido)" : "Alta qualidade"}</button></label>
     <div class="row2"><button class="btn k-primary" id="sexp">Exportar save</button><button class="btn k-wood" id="simp">Importar save</button></div>
     <label><span>Bandeira desta ilha</span><select id="flagsel" style="height:30px">${G2.FLAGS.map((n, k) => `<option value="${k}" ${((state.flags || {})[state.cur] || 0) === k ? "selected" : ""}>${n || "Sem bandeira"}</option>`).join("")}</select></label>
-    <small>O jogo salva sozinho neste navegador. Para não perder nada ao trocar de aparelho, entre numa conta (botão rosa) ou exporte o save.</small>
+    <small>O jogo salva sozinho neste navegador. Para não perder nada ao trocar de aparelho, entre numa conta (botão do bonequinho, à esquerda) ou exporte o save.</small>
     <div class="row2"><button class="btn k-wood" id="shelp">Como jogar</button><button class="btn k-wood" id="rst">Reiniciar o jogo</button></div>`;
   $("vmus").oninput = e => Audio_.setVol("mus", +e.target.value);
   $("vsfx").oninput = e => { Audio_.setVol("sfx", +e.target.value); };

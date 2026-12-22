@@ -90,9 +90,16 @@ const Online = (() => {
     $("accout").onclick = () => signOut().then(render); $("accdel").onclick = deleteAccount;
     (view === "rank" ? renderRank : renderFriends)($("accbody"));
   }
-  function renderLogin(el) {
+  const redraw = () => $("gate") ? gate(true) : render();
+  function gate(show) {                                              // tela de entrada: aparece ao abrir o jogo sem estar logado
+    let g = $("gate");
+    if (!show) { if (g) g.remove(); return; }
+    if (!g) { document.body.insertAdjacentHTML("beforeend", `<div id="gate"><div class="card gbox" id="gatebox"></div></div>`); g = $("gate"); }
+    renderLogin($("gatebox"), true);
+  }
+  function renderLogin(el, inGate) {
     const f = { entrar: ["Entrar", "Entrar"], criar: ["Criar conta", "Criar conta"], esqueci: ["Recuperar senha", "Enviar link"] }[mode];
-    el.innerHTML = `<h3>${f[0]}</h3><small>Com uma conta, seu resort fica salvo na nuvem: troque de navegador ou de aparelho sem perder nada, entre no ranking e adicione amigos.</small>
+    el.innerHTML = (inGate ? `<h2 class="gtitle">Resort Tropical</h2>` : "") + `<h3>${f[0]}</h3><small>Com uma conta, seu resort fica salvo na nuvem: troque de navegador ou de aparelho sem perder nada, entre no ranking e adicione amigos.</small>
       <form id="accf" autocomplete="on">
         ${mode === "criar" ? `<input id="accu" placeholder="Nome de usuário (aparece no ranking)" maxlength="16" autocomplete="username" required>` : ""}
         <input id="acce" type="email" placeholder="E-mail" autocomplete="email" required>
@@ -100,8 +107,10 @@ const Online = (() => {
         <button class="btn k-primary" type="submit">${f[1]}</button>
       </form><small id="accmsg" class="accmsg">${esc(msg)}</small>
       <div class="row2">${mode !== "entrar" ? `<button class="btn k-wood" data-m="entrar">Já tenho conta</button>` : `<button class="btn k-wood" data-m="criar">Criar conta</button>`}${mode !== "esqueci" ? `<button class="btn k-wood" data-m="esqueci">Esqueci a senha</button>` : ""}</div>
+      ${inGate ? `<button class="btn k-wood gskip" id="gskip">Jogar sem conta (salva só neste aparelho)</button>` : ""}
       <small><a href="privacidade.html" target="_blank" rel="noopener">Privacidade e dados</a></small>`;
-    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; msg = ""; render(); });
+    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; msg = ""; redraw(); });
+    if (inGate) $("gskip").onclick = () => { try { sessionStorage.setItem("ilha-semconta", "1"); } catch (e) {} gate(false); };
     $("accf").onsubmit = async e => {
       e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true; $("accmsg").textContent = "Aguarde…";
       const email = $("acce").value.trim(), pw = $("accp1") ? $("accp1").value : "";
@@ -110,7 +119,7 @@ const Online = (() => {
         else if (mode === "criar") msg = (await signUp(email, pw, $("accu").value)) || "";
         else { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: home() }); if (error) throw error; msg = "Se esse e-mail tiver conta, chegou um link para criar uma senha nova."; mode = "entrar"; }
       } catch (err) { msg = tr(err); }
-      btn.disabled = false; render();
+      btn.disabled = false; redraw();
     };
   }
   async function renderRank(box) {
@@ -153,6 +162,8 @@ const Online = (() => {
           const pw = prompt("Digite a sua nova senha (mínimo 8 caracteres):");
           if (pw) { const { error } = await sb.auth.updateUser({ password: pw }); toast(error ? tr(error) : "Senha trocada!", error ? "#d33a2c" : "#2b8f3a"); }
         }
+        if (user) gate(false);
+        else if (ev === "INITIAL_SESSION" && !(() => { try { return sessionStorage.getItem("ilha-semconta"); } catch (e) { return null; } })()) { mode = ls.get(OWNER) ? "entrar" : "criar"; gate(true); }
         if (user) { if (!uname) { const { data } = await sb.rpc("my_username"); uname = data || ""; } firstSync(); }
         render();
       }, 0);
