@@ -154,6 +154,15 @@ const Online = (() => {
     };
   }
 
+  // ---------- aviso: quem visitou a minha ilha ----------
+  async function checkVisitors() {
+    if (VISITA || !user || window.__importing) return;
+    const { data } = await sb.rpc("my_visitors");
+    if (!data || !data.length) return;
+    const nomes = [...new Set(data.map(v => v.username))], quem = nomes.length === 1 ? nomes[0] + " visitou" : nomes.length === 2 ? nomes.join(" e ") + " visitaram" : nomes.slice(0, 2).join(", ") + " e mais " + (nomes.length - 2) + " amigo" + (nomes.length > 3 ? "s" : "") + " visitaram";
+    Audio_.sfx("gift"); G2.say([["iris", quem + " a sua ilha! Retribua a visita na aba Amigos (botão do bonequinho): cada visita dá um presente."]]);
+  }
+
   // ---------- visitar a ilha de um amigo ----------
   async function visit(id, nome, btn) {
     btn.disabled = true; btn.textContent = "Abrindo…";
@@ -191,11 +200,12 @@ const Online = (() => {
         }
         if (user || VISITA) gate(false);
         else if (ev === "INITIAL_SESSION" && !(() => { try { return sessionStorage.getItem("ilha-semconta"); } catch (e) { return null; } })()) { mode = ls.get(OWNER) ? "entrar" : "criar"; gate(true); }
-        if (user) { if (!uname) { const { data } = await sb.rpc("my_username"); uname = data || ""; } firstSync(); }
+        if (user) { if (!uname) { const { data } = await sb.rpc("my_username"); uname = data || ""; } await firstSync(); checkVisitors(); }
         render();
       }, 0);
     });
     setInterval(() => upload(), 30000);
+    setInterval(checkVisitors, 120000);                              // avisa visitas que chegam enquanto você joga
     addEventListener("visibilitychange", () => { if (document.hidden) upload(); });
   }
   return { render, get user() { return user; } };
