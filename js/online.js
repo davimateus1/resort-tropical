@@ -168,7 +168,7 @@ const Online = (() => {
   if (VISITA) {                                                      // faixa no topo: de quem é a ilha e o caminho de volta
     let pz = null; try { pz = JSON.parse(ls.get(PRIZE)); } catch (e) {}
     const gift = pz && pz.nome === VISITA ? `<small>Presente da visita: +${pz.sh} conchas e 1 ${esc(RES[pz.k].name)} (você recebe ao voltar)</small>` : `<small>Presente da visita: 1 por amigo por dia</small>`;
-    document.body.insertAdjacentHTML("beforeend", `<div id="visitbar" class="card"><span>Visitando a ilha de <b>${esc(VISITA)}</b>${gift}</span><button class="btn k-primary" id="visback">Voltar para a minha ilha</button></div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div id="visitbar" class="card"><span><span>Visitando a ilha de <b>${esc(VISITA)}</b></span>${gift}</span><button class="btn k-primary" id="visback">Voltar para a minha ilha</button></div>`);
     $("visback").onclick = () => { window.__importing = true; ls.del("ilha-visita"); location.href = location.pathname; };
   }
 
